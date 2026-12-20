@@ -29,6 +29,11 @@ public class AnalyticsService {
             FoodOrder.OrderStage.IN_KITCHEN.name(),
             FoodOrder.OrderStage.DISPATCHED.name()
     );
+    private static final List<String> NON_REVENUE_STAGES = List.of(
+            FoodOrder.OrderStage.CANCELLED.name(),
+            FoodOrder.OrderStage.PENDING_PAYMENT.name(),
+            FoodOrder.OrderStage.PAYMENT_FAILED.name()
+    );
 
     private final MongoTemplate mongoTemplate;
 
@@ -52,7 +57,7 @@ public class AnalyticsService {
 
     private BigDecimal computeTotalRevenue() {
         Aggregation revenueAgg = Aggregation.newAggregation(
-                Aggregation.match(Criteria.where("orderStage").ne(FoodOrder.OrderStage.CANCELLED.name())),
+                Aggregation.match(Criteria.where("orderStage").nin(NON_REVENUE_STAGES)),
                 Aggregation.project()
                         .and(ConvertOperators.ToDecimal.toDecimal("$grandTotal")).as("amount"),
                 Aggregation.group().sum("amount").as("totalRevenue")
@@ -69,7 +74,7 @@ public class AnalyticsService {
 
     private List<AnalyticsResponse.TopSellingDish> computeTopSellingDishes() {
         Aggregation topDishesAgg = Aggregation.newAggregation(
-                Aggregation.match(Criteria.where("orderStage").ne(FoodOrder.OrderStage.CANCELLED.name())),
+                Aggregation.match(Criteria.where("orderStage").nin(NON_REVENUE_STAGES)),
                 Aggregation.unwind("items"),
                 Aggregation.project()
                         .and("items.dishId").as("dishId")

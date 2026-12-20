@@ -43,6 +43,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/api/auth/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/payments/webhook").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/dishes", "/api/dishes/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/dishes/**").hasRole("KITCHEN_ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/dishes/**").hasRole("KITCHEN_ADMIN")

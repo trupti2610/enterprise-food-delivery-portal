@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -79,18 +80,20 @@ public class FoodOrderService {
             dishRepository.save(dish);
         }
 
+        String paymentRef = "pi_tg_" + UUID.randomUUID().toString().replace("-", "").substring(0, 16);
+
         FoodOrder order = FoodOrder.builder()
                 .customerId(customer.getId())
                 .customerEmail(customer.getEmail())
                 .items(lines)
                 .grandTotal(total.setScale(2, RoundingMode.HALF_UP))
-                .orderStage(FoodOrder.OrderStage.RECEIVED)
+                .orderStage(FoodOrder.OrderStage.PENDING_PAYMENT)
+                .paymentReference(paymentRef)
+                .paymentStatus("PENDING")
                 .dropAddress(req.getDropAddress().trim())
                 .build();
 
-        FoodOrder saved = orderRepository.save(order);
-        orderEventPublisher.publishOrderCreated(saved);
-        return saved;
+        return orderRepository.save(order);
     }
 
     public List<FoodOrder> listOrdersForCustomer(String email) {

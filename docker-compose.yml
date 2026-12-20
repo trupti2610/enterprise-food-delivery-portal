@@ -26,6 +26,7 @@ services:
       SPRING_DATA_MONGODB_URI: mongodb://mongodb:27017/tiffingrid
       APP_JWT_SECRET: ${APP_JWT_SECRET:-VGlmZmluR3JpZFN1cGVyU2VjcmV0S2V5Rm9ySldUVG9rZW5TaWduaW5nMjAyNkRldg==}
       APP_JWT_EXPIRATION_MS: ${APP_JWT_EXPIRATION_MS:-86400000}
+      APP_PAYMENT_WEBHOOK_SECRET: ${APP_PAYMENT_WEBHOOK_SECRET:-tg_test_webhook_secret_2026}
     depends_on:
       mongodb:
         condition: service_healthy

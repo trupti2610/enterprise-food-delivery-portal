@@ -12,11 +12,13 @@ import { OrderStateService } from '../../core/services/order-state.service';
 import { SubscriptionService } from '../../core/services/subscription.service';
 
 const ALL_STAGES: OrderStage[] = [
+  'PENDING_PAYMENT',
   'RECEIVED',
   'IN_KITCHEN',
   'DISPATCHED',
   'COMPLETED',
-  'CANCELLED'
+  'CANCELLED',
+  'PAYMENT_FAILED'
 ];
 
 @Component({
@@ -996,6 +998,8 @@ export class KitchenAdminComponent implements OnInit, OnDestroy {
 
   stageBadgeClass(stage: OrderStage): string {
     switch (stage) {
+      case 'PENDING_PAYMENT':
+        return 'badge-warning';
       case 'RECEIVED':
         return 'badge-neutral';
       case 'IN_KITCHEN':
@@ -1005,6 +1009,7 @@ export class KitchenAdminComponent implements OnInit, OnDestroy {
       case 'COMPLETED':
         return 'badge-success';
       case 'CANCELLED':
+      case 'PAYMENT_FAILED':
         return 'badge-danger';
     }
   }

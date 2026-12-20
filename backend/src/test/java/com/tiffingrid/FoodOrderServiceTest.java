@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
@@ -96,7 +97,9 @@ class FoodOrderServiceTest {
         FoodOrder persisted = captor.getValue();
         assertEquals(new BigDecimal("40.75"), saved.getGrandTotal());
         assertEquals(new BigDecimal("40.75"), persisted.getGrandTotal());
-        assertEquals(FoodOrder.OrderStage.RECEIVED, persisted.getOrderStage());
+        assertEquals(FoodOrder.OrderStage.PENDING_PAYMENT, persisted.getOrderStage());
+        assertEquals("PENDING", persisted.getPaymentStatus());
+        assertNotNull(persisted.getPaymentReference());
         assertEquals("42 MG Road, Bengaluru", persisted.getDropAddress());
         assertEquals("acc-101", persisted.getCustomerId());
         assertEquals(2, persisted.getItems().size());
@@ -118,7 +121,8 @@ class FoodOrderServiceTest {
         assertEquals(24, biryani.getDailyStock());
         verify(dishRepository).save(thali);
         verify(dishRepository).save(biryani);
-        verify(orderEventPublisher).publishOrderCreated(saved);
+        // ORDER_CREATED SSE event is deferred until payment succeeds in the webhook
+        verify(orderEventPublisher, never()).publishOrderCreated(any(FoodOrder.class));
     }
 
     @Test

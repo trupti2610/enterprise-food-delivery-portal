@@ -7,6 +7,8 @@ import {
   CartItem,
   FoodOrder,
   OrderStage,
+  PaymentEventType,
+  PaymentIntentResponse,
   PlaceOrderRequest,
   UpdateOrderStageRequest
 } from '../models/food-order.model';
@@ -110,6 +112,19 @@ export class OrderStateService {
   updateOrderStage(orderId: string, orderStage: OrderStage): Observable<FoodOrder> {
     const payload: UpdateOrderStageRequest = { orderStage };
     return this.http.patch<FoodOrder>(`${this.baseUrl}/${orderId}/stage`, payload);
+  }
+
+  createPaymentIntent(orderId: string): Observable<PaymentIntentResponse> {
+    return this.http.post<PaymentIntentResponse>(`${API_BASE_URL}/payments/create-intent`, {
+      orderId
+    });
+  }
+
+  simulatePayment(orderId: string, eventType: PaymentEventType): Observable<FoodOrder> {
+    return this.http.post<FoodOrder>(`${API_BASE_URL}/payments/simulate`, {
+      orderId,
+      eventType
+    });
   }
 
   openCustomerOrderStream(token: string): EventSource {

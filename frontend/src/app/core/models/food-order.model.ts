@@ -1,11 +1,13 @@
 import { Dish } from './dish.model';
 
 export type OrderStage =
+  | 'PENDING_PAYMENT'
   | 'RECEIVED'
   | 'IN_KITCHEN'
   | 'DISPATCHED'
   | 'COMPLETED'
-  | 'CANCELLED';
+  | 'CANCELLED'
+  | 'PAYMENT_FAILED';
 
 export interface OrderedDishLine {
   dishId: string;
@@ -22,6 +24,8 @@ export interface FoodOrder {
   items: OrderedDishLine[];
   grandTotal: number;
   orderStage: OrderStage;
+  paymentReference?: string;
+  paymentStatus?: string;
   dropAddress: string;
   placedAt: string;
 }
@@ -51,4 +55,15 @@ export interface OrderEvent {
   eventType: OrderEventType;
   order: FoodOrder;
   timestamp: string;
+}
+
+export type PaymentEventType = 'PAYMENT_SUCCEEDED' | 'PAYMENT_FAILED';
+
+export interface PaymentIntentResponse {
+  orderId: string;
+  orderPaymentId: string;
+  clientSecret: string;
+  amount: number;
+  currency: string;
+  paymentStatus: string;
 }

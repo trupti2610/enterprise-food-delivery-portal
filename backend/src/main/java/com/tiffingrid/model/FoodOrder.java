@@ -34,17 +34,23 @@ public class FoodOrder {
 
     private OrderStage orderStage;
 
+    private String paymentReference;
+
+    private String paymentStatus;
+
     private String dropAddress;
 
     @CreatedDate
     private Instant placedAt;
 
     public enum OrderStage {
+        PENDING_PAYMENT,
         RECEIVED,
         IN_KITCHEN,
         DISPATCHED,
         COMPLETED,
-        CANCELLED
+        CANCELLED,
+        PAYMENT_FAILED
     }
 
     @Data

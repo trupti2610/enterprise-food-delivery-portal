@@ -84,6 +84,14 @@ const STAGE_FLOW: OrderStage[] = ['RECEIVED', 'IN_KITCHEN', 'DISPATCHED', 'COMPL
                 <div class="alert alert-error" data-testid="order-cancelled-note">
                   This order was cancelled.
                 </div>
+              } @else if (order.orderStage === 'PAYMENT_FAILED') {
+                <div class="alert alert-error" data-testid="order-payment-failed-note">
+                  Payment declined — reserved dish stock was automatically restored.
+                </div>
+              } @else if (order.orderStage === 'PENDING_PAYMENT') {
+                <div class="alert" style="background: var(--warning-soft); color: var(--warning); border-color: #fde68a;" data-testid="order-pending-payment-note">
+                  Awaiting payment confirmation. Daily stock is temporarily reserved.
+                </div>
               } @else {
                 <div class="progress-track" [attr.data-testid]="'order-progress-' + order.id">
                   @for (step of stageFlow; track step; let i = $index) {
@@ -367,6 +375,8 @@ export class MyOrdersComponent implements OnInit, OnDestroy {
 
   stageBadgeClass(stage: OrderStage): string {
     switch (stage) {
+      case 'PENDING_PAYMENT':
+        return 'badge-warning';
       case 'RECEIVED':
         return 'badge-neutral';
       case 'IN_KITCHEN':
@@ -376,6 +386,7 @@ export class MyOrdersComponent implements OnInit, OnDestroy {
       case 'COMPLETED':
         return 'badge-success';
       case 'CANCELLED':
+      case 'PAYMENT_FAILED':
         return 'badge-danger';
     }
   }
