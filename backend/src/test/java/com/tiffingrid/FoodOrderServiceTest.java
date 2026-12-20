@@ -9,6 +9,7 @@ import com.tiffingrid.repository.AccountRepository;
 import com.tiffingrid.repository.DishRepository;
 import com.tiffingrid.repository.FoodOrderRepository;
 import com.tiffingrid.service.FoodOrderService;
+import com.tiffingrid.service.OrderEventPublisher;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -41,6 +42,9 @@ class FoodOrderServiceTest {
 
     @Mock
     private AccountRepository accountRepository;
+
+    @Mock
+    private OrderEventPublisher orderEventPublisher;
 
     @InjectMocks
     private FoodOrderService foodOrderService;
@@ -114,6 +118,7 @@ class FoodOrderServiceTest {
         assertEquals(24, biryani.getDailyStock());
         verify(dishRepository).save(thali);
         verify(dishRepository).save(biryani);
+        verify(orderEventPublisher).publishOrderCreated(saved);
     }
 
     @Test
@@ -148,6 +153,7 @@ class FoodOrderServiceTest {
         assertEquals(1, lowStockDish.getDailyStock());
         verify(dishRepository, never()).save(any(Dish.class));
         verify(orderRepository, never()).save(any(FoodOrder.class));
+        verify(orderEventPublisher, never()).publishOrderCreated(any(FoodOrder.class));
     }
 
     @Test
@@ -183,6 +189,7 @@ class FoodOrderServiceTest {
         );
 
         verify(orderRepository, never()).save(any(FoodOrder.class));
+        verify(orderEventPublisher, never()).publishOrderCreated(any(FoodOrder.class));
     }
 
     @Test
@@ -215,5 +222,23 @@ class FoodOrderServiceTest {
 
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
         verify(orderRepository, never()).save(any(FoodOrder.class));
+        verify(orderEventPublisher, never()).publishOrderCreated(any(FoodOrder.class));
+    }
+
+    @Test
+    void changeStageSavesAndPublishesStageUpdatedEvent() {
+        FoodOrder existing = FoodOrder.builder()
+                .id("ord-500")
+                .customerEmail("buyer@tiffingrid.io")
+                .orderStage(FoodOrder.OrderStage.RECEIVED)
+                .build();
+
+        when(orderRepository.findById("ord-500")).thenReturn(Optional.of(existing));
+        when(orderRepository.save(any(FoodOrder.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        FoodOrder updated = foodOrderService.changeStage("ord-500", FoodOrder.OrderStage.DISPATCHED);
+
+        assertEquals(FoodOrder.OrderStage.DISPATCHED, updated.getOrderStage());
+        verify(orderEventPublisher).publishStageUpdated(updated);
     }
 }

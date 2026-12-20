@@ -112,6 +112,16 @@ export class OrderStateService {
     return this.http.patch<FoodOrder>(`${this.baseUrl}/${orderId}/stage`, payload);
   }
 
+  openCustomerOrderStream(token: string): EventSource {
+    return new EventSource(`${this.baseUrl}/stream?token=${encodeURIComponent(token)}`);
+  }
+
+  openAdminOrderStream(token: string): EventSource {
+    return new EventSource(
+      `${API_BASE_URL}/admin/orders/stream?token=${encodeURIComponent(token)}`
+    );
+  }
+
   private commitCart(items: CartItem[]): void {
     localStorage.setItem(CART_KEY, JSON.stringify(items));
     this.cartSubject.next(items);

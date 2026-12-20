@@ -1,11 +1,12 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, NgZone, OnDestroy, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { AnalyticsResponse } from '../../core/models/analytics.model';
 import { Dish, DishRequest } from '../../core/models/dish.model';
-import { FoodOrder, OrderStage } from '../../core/models/food-order.model';
+import { FoodOrder, OrderEvent, OrderStage } from '../../core/models/food-order.model';
 import { AnalyticsService } from '../../core/services/analytics.service';
+import { AuthService } from '../../core/services/auth.service';
 import { DishService } from '../../core/services/dish.service';
 import { OrderStateService } from '../../core/services/order-state.service';
 
@@ -29,6 +30,14 @@ const ALL_STAGES: OrderStage[] = [
           <p>Manage live order dispatch stages and dish inventory.</p>
         </div>
         <div class="tab-bar" role="tablist">
+          <span
+            class="badge"
+            [class.badge-success]="liveConnected"
+            [class.badge-neutral]="!liveConnected"
+            data-testid="admin-live-badge"
+          >
+            {{ liveConnected ? '● Live Queue' : 'Offline' }}
+          </span>
           <button
             type="button"
             class="btn btn-sm"
@@ -467,6 +476,7 @@ const ALL_STAGES: OrderStage[] = [
 
     .tab-bar {
       display: flex;
+      align-items: center;
       gap: 0.5rem;
       flex-wrap: wrap;
     }
@@ -657,16 +667,19 @@ const ALL_STAGES: OrderStage[] = [
     }
   `]
 })
-export class KitchenAdminComponent implements OnInit {
+export class KitchenAdminComponent implements OnInit, OnDestroy {
   private readonly dishService = inject(DishService);
   private readonly orderState = inject(OrderStateService);
   private readonly analyticsService = inject(AnalyticsService);
+  private readonly authService = inject(AuthService);
+  private readonly ngZone = inject(NgZone);
   private readonly cdr = inject(ChangeDetectorRef);
 
   readonly allStages = ALL_STAGES;
   activeTab: 'orders' | 'dishes' = 'orders';
 
   analytics: AnalyticsResponse | null = null;
+  liveConnected = false;
 
   orders: FoodOrder[] = [];
   selectedStages: Record<string, OrderStage> = {};
@@ -683,10 +696,85 @@ export class KitchenAdminComponent implements OnInit {
   feedbackMessage = '';
   errorMessage = '';
 
+  private eventSource: EventSource | null = null;
+
   ngOnInit(): void {
     this.loadAnalytics();
     this.loadOrders();
     this.loadDishes();
+    this.connectAdminStream();
+  }
+
+  ngOnDestroy(): void {
+    this.closeAdminStream();
+  }
+
+  private connectAdminStream(): void {
+    const token = this.authService.token;
+    if (!token) {
+      return;
+    }
+    this.closeAdminStream();
+    const source = this.orderState.openAdminOrderStream(token);
+    this.eventSource = source;
+
+    source.addEventListener('CONNECTED', () => {
+      this.ngZone.run(() => {
+        this.liveConnected = true;
+        this.cdr.detectChanges();
+      });
+    });
+
+    source.addEventListener('ORDER_CREATED', (evt: MessageEvent) => {
+      this.handleOrderEvent(evt, true);
+    });
+
+    source.addEventListener('STAGE_UPDATED', (evt: MessageEvent) => {
+      this.handleOrderEvent(evt, false);
+    });
+
+    source.onerror = () => {
+      this.ngZone.run(() => {
+        this.liveConnected = false;
+        this.cdr.detectChanges();
+      });
+    };
+  }
+
+  private handleOrderEvent(evt: MessageEvent, isNewOrder: boolean): void {
+    try {
+      const payload = JSON.parse(evt.data) as OrderEvent;
+      if (!payload?.order?.id) {
+        return;
+      }
+      this.ngZone.run(() => {
+        const order = payload.order;
+        const exists = this.orders.some((o) => o.id === order.id);
+        if (exists) {
+          this.orders = this.orders.map((o) => (o.id === order.id ? order : o));
+        } else {
+          this.orders = [order, ...this.orders];
+        }
+        this.selectedStages[order.id] = order.orderStage;
+        if (isNewOrder && !exists) {
+          this.feedbackMessage = `New order #${order.id.slice(-6).toUpperCase()} arrived from ${order.customerEmail}!`;
+          this.loadDishes();
+        }
+        this.loadingOrders = false;
+        this.loadAnalytics();
+        this.cdr.detectChanges();
+      });
+    } catch {
+      // Ignore malformed SSE payloads
+    }
+  }
+
+  private closeAdminStream(): void {
+    if (this.eventSource) {
+      this.eventSource.close();
+      this.eventSource = null;
+    }
+    this.liveConnected = false;
   }
 
   loadAnalytics(): void {

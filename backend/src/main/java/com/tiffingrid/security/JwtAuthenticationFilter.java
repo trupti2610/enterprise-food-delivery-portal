@@ -21,6 +21,8 @@ import java.io.IOException;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private static final String BEARER_PREFIX = "Bearer ";
+    private static final String CUSTOMER_STREAM_PATH = "/api/orders/stream";
+    private static final String ADMIN_STREAM_PATH = "/api/admin/orders/stream";
 
     private final JwtTokenProvider jwtTokenProvider;
     private final AccountDetailsService accountDetailsService;
@@ -56,6 +58,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         String header = request.getHeader(HttpHeaders.AUTHORIZATION);
         if (StringUtils.hasText(header) && header.startsWith(BEARER_PREFIX)) {
             return header.substring(BEARER_PREFIX.length());
+        }
+        String path = request.getRequestURI();
+        if (CUSTOMER_STREAM_PATH.equals(path) || ADMIN_STREAM_PATH.equals(path)) {
+            String queryToken = request.getParameter("token");
+            if (StringUtils.hasText(queryToken)) {
+                return queryToken.trim();
+            }
         }
         return null;
     }

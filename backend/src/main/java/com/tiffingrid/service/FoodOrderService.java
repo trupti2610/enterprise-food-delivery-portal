@@ -28,6 +28,7 @@ public class FoodOrderService {
     private final FoodOrderRepository orderRepository;
     private final DishRepository dishRepository;
     private final AccountRepository accountRepository;
+    private final OrderEventPublisher orderEventPublisher;
 
     public FoodOrder placeOrder(String email, PlaceOrderRequest req) {
         Account customer = requireAccount(email);
@@ -87,7 +88,9 @@ public class FoodOrderService {
                 .dropAddress(req.getDropAddress().trim())
                 .build();
 
-        return orderRepository.save(order);
+        FoodOrder saved = orderRepository.save(order);
+        orderEventPublisher.publishOrderCreated(saved);
+        return saved;
     }
 
     public List<FoodOrder> listOrdersForCustomer(String email) {
@@ -103,7 +106,9 @@ public class FoodOrderService {
         FoodOrder order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found: " + orderId));
         order.setOrderStage(stage);
-        return orderRepository.save(order);
+        FoodOrder updated = orderRepository.save(order);
+        orderEventPublisher.publishStageUpdated(updated);
+        return updated;
     }
 
     private Account requireAccount(String email) {

@@ -4,12 +4,15 @@ import com.tiffingrid.dto.PlaceOrderRequest;
 import com.tiffingrid.dto.UpdateOrderStageRequest;
 import com.tiffingrid.model.FoodOrder;
 import com.tiffingrid.service.FoodOrderService;
+import com.tiffingrid.service.OrderEventPublisher;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.List;
 
@@ -19,6 +22,7 @@ import java.util.List;
 public class FoodOrderController {
 
     private final FoodOrderService service;
+    private final OrderEventPublisher orderEventPublisher;
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -29,6 +33,11 @@ public class FoodOrderController {
     @GetMapping("/mine")
     public List<FoodOrder> myOrders(Authentication auth) {
         return service.listOrdersForCustomer(auth.getName());
+    }
+
+    @GetMapping(path = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter streamMyOrders(Authentication auth) {
+        return orderEventPublisher.subscribeCustomer(auth.getName());
     }
 
     @GetMapping("/all")

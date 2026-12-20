@@ -1,8 +1,9 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, NgZone, OnDestroy, OnInit, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
-import { FoodOrder, OrderStage } from '../../core/models/food-order.model';
+import { FoodOrder, OrderEvent, OrderStage } from '../../core/models/food-order.model';
+import { AuthService } from '../../core/services/auth.service';
 import { OrderStateService } from '../../core/services/order-state.service';
 
 const STAGE_FLOW: OrderStage[] = ['RECEIVED', 'IN_KITCHEN', 'DISPATCHED', 'COMPLETED'];
@@ -18,14 +19,24 @@ const STAGE_FLOW: OrderStage[] = ['RECEIVED', 'IN_KITCHEN', 'DISPATCHED', 'COMPL
           <h1>My Orders</h1>
           <p>Track your past and live tiffin orders from kitchen to doorstep.</p>
         </div>
-        <button
-          type="button"
-          class="btn btn-secondary btn-sm"
-          data-testid="refresh-orders-btn"
-          (click)="loadOrders()"
-        >
-          Refresh
-        </button>
+        <div class="header-actions">
+          <span
+            class="badge"
+            [class.badge-success]="liveConnected"
+            [class.badge-neutral]="!liveConnected"
+            data-testid="orders-live-badge"
+          >
+            {{ liveConnected ? '● Live' : 'Offline' }}
+          </span>
+          <button
+            type="button"
+            class="btn btn-secondary btn-sm"
+            data-testid="refresh-orders-btn"
+            (click)="loadOrders()"
+          >
+            Refresh
+          </button>
+        </div>
       </div>
 
       @if (loading) {
@@ -108,6 +119,12 @@ const STAGE_FLOW: OrderStage[] = ['RECEIVED', 'IN_KITCHEN', 'DISPATCHED', 'COMPL
     </section>
   `,
   styles: [`
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+    }
+
     .orders-list {
       display: flex;
       flex-direction: column;
@@ -225,17 +242,88 @@ const STAGE_FLOW: OrderStage[] = ['RECEIVED', 'IN_KITCHEN', 'DISPATCHED', 'COMPL
     }
   `]
 })
-export class MyOrdersComponent implements OnInit {
+export class MyOrdersComponent implements OnInit, OnDestroy {
   private readonly orderState = inject(OrderStateService);
+  private readonly authService = inject(AuthService);
+  private readonly ngZone = inject(NgZone);
   private readonly cdr = inject(ChangeDetectorRef);
 
   readonly stageFlow = STAGE_FLOW;
   orders: FoodOrder[] = [];
   loading = true;
   errorMessage = '';
+  liveConnected = false;
+
+  private eventSource: EventSource | null = null;
 
   ngOnInit(): void {
     this.loadOrders();
+    this.connectOrderStream();
+  }
+
+  ngOnDestroy(): void {
+    this.closeOrderStream();
+  }
+
+  private connectOrderStream(): void {
+    const token = this.authService.token;
+    if (!token) {
+      return;
+    }
+    this.closeOrderStream();
+    const source = this.orderState.openCustomerOrderStream(token);
+    this.eventSource = source;
+
+    source.addEventListener('CONNECTED', () => {
+      this.ngZone.run(() => {
+        this.liveConnected = true;
+        this.cdr.detectChanges();
+      });
+    });
+
+    source.addEventListener('ORDER_CREATED', (evt: MessageEvent) => {
+      this.handleOrderEvent(evt);
+    });
+
+    source.addEventListener('STAGE_UPDATED', (evt: MessageEvent) => {
+      this.handleOrderEvent(evt);
+    });
+
+    source.onerror = () => {
+      this.ngZone.run(() => {
+        this.liveConnected = false;
+        this.cdr.detectChanges();
+      });
+    };
+  }
+
+  private handleOrderEvent(evt: MessageEvent): void {
+    try {
+      const payload = JSON.parse(evt.data) as OrderEvent;
+      if (!payload?.order?.id) {
+        return;
+      }
+      this.ngZone.run(() => {
+        const idx = this.orders.findIndex((o) => o.id === payload.order.id);
+        if (idx >= 0) {
+          this.orders = this.orders.map((o) => (o.id === payload.order.id ? payload.order : o));
+        } else {
+          this.orders = [payload.order, ...this.orders];
+        }
+        this.loading = false;
+        this.cdr.detectChanges();
+      });
+    } catch {
+      // Ignore malformed SSE payloads
+    }
+  }
+
+  private closeOrderStream(): void {
+    if (this.eventSource) {
+      this.eventSource.close();
+      this.eventSource = null;
+    }
+    this.liveConnected = false;
   }
 
   loadOrders(): void {

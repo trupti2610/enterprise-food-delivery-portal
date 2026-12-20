@@ -44,3 +44,11 @@ export interface PlaceOrderRequest {
 export interface UpdateOrderStageRequest {
   orderStage: OrderStage;
 }
+
+export type OrderEventType = 'ORDER_CREATED' | 'STAGE_UPDATED';
+
+export interface OrderEvent {
+  eventType: OrderEventType;
+  order: FoodOrder;
+  timestamp: string;
+}
