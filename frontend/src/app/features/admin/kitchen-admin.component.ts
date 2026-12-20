@@ -9,6 +9,7 @@ import { AnalyticsService } from '../../core/services/analytics.service';
 import { AuthService } from '../../core/services/auth.service';
 import { DishService } from '../../core/services/dish.service';
 import { OrderStateService } from '../../core/services/order-state.service';
+import { SubscriptionService } from '../../core/services/subscription.service';
 
 const ALL_STAGES: OrderStage[] = [
   'RECEIVED',
@@ -38,6 +39,15 @@ const ALL_STAGES: OrderStage[] = [
           >
             {{ liveConnected ? '● Live Queue' : 'Offline' }}
           </span>
+          <button
+            type="button"
+            class="btn btn-secondary btn-sm"
+            [disabled]="runningBatch"
+            data-testid="run-daily-batch-btn"
+            (click)="runMorningBatch()"
+          >
+            {{ runningBatch ? 'Running Batch...' : 'Run Morning Kitchen Batch' }}
+          </button>
           <button
             type="button"
             class="btn btn-sm"
@@ -671,6 +681,7 @@ export class KitchenAdminComponent implements OnInit, OnDestroy {
   private readonly dishService = inject(DishService);
   private readonly orderState = inject(OrderStateService);
   private readonly analyticsService = inject(AnalyticsService);
+  private readonly subscriptionService = inject(SubscriptionService);
   private readonly authService = inject(AuthService);
   private readonly ngZone = inject(NgZone);
   private readonly cdr = inject(ChangeDetectorRef);
@@ -680,6 +691,7 @@ export class KitchenAdminComponent implements OnInit, OnDestroy {
 
   analytics: AnalyticsResponse | null = null;
   liveConnected = false;
+  runningBatch = false;
 
   orders: FoodOrder[] = [];
   selectedStages: Record<string, OrderStage> = {};
@@ -788,6 +800,35 @@ export class KitchenAdminComponent implements OnInit, OnDestroy {
         this.cdr.detectChanges();
       }
     });
+  }
+
+  runMorningBatch(): void {
+    this.runningBatch = true;
+    this.clearNotices();
+
+    this.subscriptionService
+      .runDailyKitchenBatch()
+      .pipe(
+        finalize(() => {
+          this.runningBatch = false;
+          this.cdr.detectChanges();
+        })
+      )
+      .subscribe({
+        next: (result) => {
+          this.feedbackMessage =
+            `Morning batch done (${result.runDate}): reset ${result.dishesStockReset} dishes to 25 stock, ` +
+            `generated ${result.ordersGenerated} order(s), skipped ${result.skippedCount}.`;
+          this.loadOrders();
+          this.loadDishes();
+          this.loadAnalytics();
+          this.cdr.detectChanges();
+        },
+        error: (err) => {
+          this.errorMessage = err?.error?.message || 'Failed to run morning kitchen batch.';
+          this.cdr.detectChanges();
+        }
+      });
   }
 
   loadOrders(): void {

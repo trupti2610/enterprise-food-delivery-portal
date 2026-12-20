@@ -48,6 +48,16 @@ import { OrderStateService } from '../../../core/services/order-state.service';
               My Orders
             </a>
 
+            <a
+              routerLink="/subscriptions"
+              routerLinkActive="active"
+              class="nav-link"
+              data-testid="nav-subscriptions-link"
+              (click)="mobileOpen = false"
+            >
+              Tiffin Plans
+            </a>
+
             @if (account.role === 'KITCHEN_ADMIN') {
               <a
                 routerLink="/admin"

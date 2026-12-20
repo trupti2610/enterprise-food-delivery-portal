@@ -7,6 +7,7 @@ import { SignupComponent } from './features/auth/signup/signup.component';
 import { CartCheckoutComponent } from './features/cart/cart-checkout.component';
 import { MenuCatalogComponent } from './features/menu/menu-catalog.component';
 import { MyOrdersComponent } from './features/orders/my-orders.component';
+import { SubscriptionsComponent } from './features/subscriptions/subscriptions.component';
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'menu' },
@@ -17,6 +18,11 @@ export const routes: Routes = [
   {
     path: 'orders',
     component: MyOrdersComponent,
+    canActivate: [authGuard]
+  },
+  {
+    path: 'subscriptions',
+    component: SubscriptionsComponent,
     canActivate: [authGuard]
   },
   {
